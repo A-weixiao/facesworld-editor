@@ -24,6 +24,11 @@
         "category": "Face's World"
       },
       {
+        "command": "facesworld.newDraft",
+        "title": "新建云端草稿",
+        "category": "Face's World"
+      },
+      {
         "command": "facesworld.openDraft",
         "title": "打开云端草稿",
         "category": "Face's World"
@@ -84,6 +89,11 @@
           "type": "string",
           "default": "https://facesworld.gn0.cc",
           "description": "Face's World API 地址。仅在指向本地或预览环境时需要修改。"
+        },
+        "facesworld.confirmBeforeSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "保存到云端前显示改动摘要并要求确认。关闭后 Ctrl+S 会直接上传。"
         }
       }
     }

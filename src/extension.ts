@@ -151,6 +151,77 @@ function extractSection(text: string, startMark: string, endMark: string): strin
   return text.slice(a + startMark.length, b);
 }
 
+/**
+ * 粗粒度的行级差异统计。
+ *
+ * 不需要精确的 LCS 对齐——目的是让用户在保存前看到"这次改动有多大"。
+ * 用行内容的多重集比较：原文有而新文没有的行算删除，反之算新增。
+ * 对"改了几个字"这类场景，结果会同时计入新增与删除，符合直觉。
+ */
+function diffStat(before: string, after: string): { added: number; removed: number } {
+  const split = (s: string) =>
+    s
+      .replace(/\r\n/g, '\n')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+
+  const a = split(before);
+  const b = split(after);
+
+  const countMap = new Map<string, number>();
+  for (const line of a) {
+    countMap.set(line, (countMap.get(line) || 0) + 1);
+  }
+
+  let added = 0;
+  for (const line of b) {
+    const n = countMap.get(line) || 0;
+    if (n > 0) {
+      countMap.set(line, n - 1);
+    } else {
+      added++;
+    }
+  }
+
+  let removed = 0;
+  for (const n of countMap.values()) {
+    removed += n;
+  }
+
+  return { added, removed };
+}
+
+/**
+ * 用 VS Code 原生 diff 视图展示"云端版本 → 当前编辑内容"。
+ *
+ * 两个虚拟文档用只读 scheme 打开，不落盘、不进工作区。
+ */
+async function showDiff(
+  before: string,
+  after: string,
+  draftPath: string,
+): Promise<void> {
+  const label = draftPath.replace(/^\/?drafts\//, '').replace(/\.html?$/i, '');
+
+  const left = await vscode.workspace.openTextDocument({
+    content: before,
+    language: 'html',
+  });
+  const right = await vscode.workspace.openTextDocument({
+    content: after,
+    language: 'html',
+  });
+
+  await vscode.commands.executeCommand(
+    'vscode.diff',
+    left.uri,
+    right.uri,
+    `${label}：云端 ↔ 当前`,
+    { preview: true },
+  );
+}
+
 export function activate(context: vscode.ExtensionContext) {
   console.log('Face\'s World 插件已启动');
 
@@ -235,7 +306,84 @@ export function activate(context: vscode.ExtensionContext) {
   });
 
   // ==========================================
-  // 2. 拉取并打开草稿列表
+  // 2. 新建云端草稿
+  // ==========================================
+  //
+  // 服务端 POST /api/drafts 会按模板生成带 STYLE/EDIT 标记的 HTML 骨架，
+  // 并写入 drafts 索引。这里只需要文件名与标题。
+  //
+  // 文件名规则：只允许小写字母、数字、连字符、下划线，最终存为
+  // drafts/<name>.html。中文标题另填，不参与文件名。
+  let newDraftCmd = vscode.commands.registerCommand('facesworld.newDraft', async () => {
+    if (!sessionCookie) {
+      const action = await vscode.window.showWarningMessage('请先登录', '去登录');
+      if (action === '去登录') vscode.commands.executeCommand('facesworld.login');
+      return;
+    }
+
+    const fileName = await vscode.window.showInputBox({
+      prompt: '文件名（英文小写、数字、连字符；不需要写 .html）',
+      placeHolder: 'level-5-3-library',
+      validateInput(v) {
+        const s = (v || '').trim();
+        if (!s) return '文件名不能为空';
+        if (!/^[a-z0-9][a-z0-9_-]*$/.test(s)) {
+          return '只能用英文小写字母、数字、连字符、下划线，且以字母或数字开头';
+        }
+        return null;
+      },
+    });
+    if (!fileName) return;
+
+    const title = await vscode.window.showInputBox({
+      prompt: '页面标题（显示在页面顶部与草稿列表中）',
+      placeHolder: 'Level 5.3 普罗米修斯藏书馆',
+    });
+    if (title === undefined) return;
+
+    const tagsInput = await vscode.window.showInputBox({
+      prompt: '标签（可选，用逗号分隔）',
+      placeHolder: '区域,故事',
+    });
+
+    const tags = (tagsInput || '')
+      .split(/[,，]/)
+      .map((t) => t.trim())
+      .filter(Boolean);
+
+    try {
+      const res = await apiFetch('/api/drafts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'page',
+          fileName: fileName.trim(),
+          title: (title || '').trim(),
+          tags,
+        }),
+      });
+      const data: any = await res.json();
+
+      if (!res.ok || !data.success) {
+        vscode.window.showErrorMessage(`创建失败：${data.error || res.status}`);
+        return;
+      }
+
+      const draftPath = data.entry?.path || `drafts/${fileName.trim()}.html`;
+      vscode.window.showInformationMessage(`已创建草稿：${draftPath}`);
+
+      // 创建后直接打开，省一次「打开云端草稿」的操作
+      const open = await vscode.window.showInformationMessage('要现在打开吗？', '打开', '稍后');
+      if (open === '打开') {
+        await fetchAndOpenDocument(draftPath);
+      }
+    } catch (e: any) {
+      vscode.window.showErrorMessage(`创建失败：${e.message}`);
+    }
+  });
+
+  // ==========================================
+  // 3. 拉取并打开草稿列表
   // ==========================================
   let openDraftCmd = vscode.commands.registerCommand('facesworld.openDraft', async () => {
     if (!sessionCookie) {
@@ -345,6 +493,44 @@ export function activate(context: vscode.ExtensionContext) {
       if (errorMsg) {
         vscode.window.showErrorMessage(`❌ 上传被拦截：${errorMsg}`);
         return; 
+      }
+
+      // 保存前确认：先给出改动摘要，用户确认后才真正上传。
+      //
+      // Ctrl+S 会直接覆盖云端内容，而骨架校验只保护标记外的结构——
+      // 标记内的错误（比如误删一整段）它是拦不住的。上传前给一次
+      // 可核对的机会，成本很低。
+      //
+      // 用 fw.confirmBeforeSave 控制，默认开启；嫌烦可以关掉。
+      const confirmBeforeSave =
+        vscode.workspace.getConfiguration('facesworld').get<boolean>('confirmBeforeSave') ?? true;
+
+      if (confirmBeforeSave) {
+        // 统计增删行数，给一个比"确定要保存吗"更有信息量的提示
+        const stat = diffStat(originalContent, content);
+
+        if (stat.added === 0 && stat.removed === 0) {
+          const go = await vscode.window.showInformationMessage(
+            '内容与云端一致，无需上传。',
+            '仍然上传',
+            '取消',
+          );
+          if (go !== '仍然上传') return;
+        } else {
+          const choice = await vscode.window.showInformationMessage(
+            `即将上传到 ${draftPath}：+${stat.added} 行 / -${stat.removed} 行`,
+            { modal: true },
+            '查看差异',
+            '直接上传',
+          );
+          if (choice === '查看差异') {
+            await showDiff(originalContent, content, draftPath);
+            // 看完差异后不自动上传，让用户自己再按一次 Ctrl+S——
+            // 避免"看了一眼就被上传"的意外
+            return;
+          }
+          if (choice !== '直接上传') return;
+        }
       }
 
       vscode.window.setStatusBarMessage(`正在保存 ${draftPath} 到云端...`, 2000);
@@ -957,6 +1143,7 @@ export function activate(context: vscode.ExtensionContext) {
 
   context.subscriptions.push(
     loginCmd,
+    newDraftCmd,
     openDraftCmd,
     saveCmd,
     changeListener,
