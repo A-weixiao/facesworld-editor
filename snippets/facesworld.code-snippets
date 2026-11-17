@@ -1,0 +1,34 @@
+{
+  "Insert Rating Card": {
+    "prefix": "fw-rating",
+    "body": [
+      "<rating-card kind=\"${1|survival,creature,object|}\" level=\"${2|safe,low,mid,high,extreme,unknown|}\" grade=\"${3:0}\" code=\"${4:Region =) -0}\" name=\"${5:区域名称}\">",
+      "  <r-row pct=\"${6:10}\">${7:安全}</r-row>",
+      "  <r-row pct=\"${8:15}\">${9:稳定}</r-row>",
+      "  <r-row pct=\"${10:20}\">${11:宜居}</r-row>",
+      "  <r-row pct=\"${12:5}\">${13:危险存在}</r-row>",
+      "</rating-card>"
+    ],
+    "description": "插入评级卡"
+  },
+  "Insert Wiki Tabs": {
+    "prefix": "fw-tabs",
+    "body": [
+      "<div class=\"wiki-tabs\">",
+      "  <ul class=\"wiki-tabs-nav\">",
+      "    <li class=\"active\"><a href=\"#\" data-tab=\"tab-1\">${1:标签 1}</a></li>",
+      "    <li><a href=\"#\" data-tab=\"tab-2\">${2:标签 2}</a></li>",
+      "  </ul>",
+      "  <div class=\"wiki-tabs-content\">",
+      "    <div class=\"wiki-tab-pane active\" data-tab=\"tab-1\">",
+      "      ${3:内容 1}",
+      "    </div>",
+      "    <div class=\"wiki-tab-pane\" data-tab=\"tab-2\">",
+      "      ${4:内容 2}",
+      "    </div>",
+      "  </div>",
+      "</div>"
+    ],
+    "description": "插入标签页"
+  }
+}

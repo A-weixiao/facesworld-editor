@@ -1,0 +1,109 @@
+{
+  "publisher": "facesworld",
+  "icon": "icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/A-weixiao/facesworld"
+  },
+  "name": "facesworld-editor",
+  "displayName": "Face's World 编辑器",
+  "description": "Face's World 维基官方插件",
+  "version": "0.0.2",
+  "engines": {
+    "vscode": "^1.103.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "facesworld.login",
+        "title": "登录账号",
+        "category": "Face's World"
+      },
+      {
+        "command": "facesworld.openDraft",
+        "title": "打开云端草稿",
+        "category": "Face's World"
+      },
+      {
+        "command": "facesworld.saveDraft",
+        "title": "保存当前草稿到云端",
+        "category": "Face's World"
+      },
+      {
+        "command": "facesworld.initLocalWorkspace",
+        "title": "创建本地开发目录",
+        "category": "Face's World"
+      },
+      {
+        "command": "facesworld.checkUpdates",
+        "title": "检查云端更新",
+        "category": "Face's World"
+      },
+      {
+        "command": "facesworld.viewHistory",
+        "title": "查看历史版本",
+        "category": "Face's World"
+      },
+      {
+        "command": "facesworld.openComponentLibrary",
+        "title": "打开组件库",
+        "category": "Face's World",
+        "icon": "$(library)"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "facesworld.saveDraft",
+        "key": "ctrl+s",
+        "mac": "cmd+s",
+        "when": "editorTextFocus && !editorReadonly && (resourceLangId == html || resourceScheme == untitled)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "facesworld.openComponentLibrary",
+          "when": "resourceLangId == html",
+          "group": "navigation"
+        },
+        {
+          "command": "facesworld.saveDraft",
+          "when": "resourceScheme == untitled",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Face's World",
+      "properties": {
+        "facesworld.apiHost": {
+          "type": "string",
+          "default": "https://facesworld.gn0.cc",
+          "description": "Face's World API 地址。仅在指向本地或预览环境时需要修改。"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "pretest": "npm run compile && npm run lint",
+    "lint": "eslint src",
+    "test": "vscode-test"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.103.0",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "24.x",
+    "typescript-eslint": "^8.61.1",
+    "eslint": "^10.5.0",
+    "typescript": "^6.0.3",
+    "@vscode/test-cli": "^0.0.15",
+    "@vscode/test-electron": "^3.0.0"
+  }
+}

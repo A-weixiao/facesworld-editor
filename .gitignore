@@ -1,0 +1,24 @@
+# 依赖
+node_modules/
+
+# 编译产物（由 npm run compile 生成）
+out/
+
+# 打包产物
+*.vsix
+
+# 测试产物
+.vscode-test/
+.vscode-test.mjs
+
+# 编辑器
+.vscode/*
+!.vscode/launch.json
+!.vscode/tasks.json
+!.vscode/extensions.json
+
+# 系统
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
