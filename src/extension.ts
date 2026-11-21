@@ -38,7 +38,12 @@ async function apiFetch(path: string, init: RequestInit = {}): Promise<Response>
   };
 
   try {
-    const res = await apiFetch(`${path}`, {
+    // 注意：这里必须是 fetch，不能是 apiFetch。
+    //
+    // 这里曾经写成 apiFetch，等于函数递归调用自己 —— 每个请求都会
+    // 立刻抛 RangeError: Maximum call stack size exceeded，全部 16 个
+    // 调用点一起瘫痪，而 tsc 认为"函数调用自己"完全合法，编译照过。
+    const res = await fetch(`${API_HOST}${path}`, {
       ...init,
       headers,
       signal: controller.signal,
