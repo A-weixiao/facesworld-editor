@@ -67,9 +67,13 @@ async function apiFetch(path: string, init: RequestInit = {}): Promise<Response>
 }
 
 // 偏好设置变量
+//
+// 这里曾经有 show_frame。它对应服务端的 users.show_frame 列，但站点的
+// update-preferences.js 已明写"showFrame 已移除"，bootstrap 也不再返回
+// 这个字段 —— 于是它永远是 undefined，"取不到就当 true"的默认值让
+// 下面依赖它的分支永远走不到。现在只留真正有用的 tab_size。
 let userPreferences = {
-  tab_size: 2,
-  show_frame: true
+  tab_size: 2
 };
 
 // 当前登录用户名。上传图片时写入 license_meta.author，
@@ -82,7 +86,6 @@ async function fetchUserPreferences() {
     const data: any = await res.json();
     if (res.ok && data.user) {
       userPreferences.tab_size = data.user.tab_size || 2;
-      userPreferences.show_frame = data.user.show_frame !== false;
       currentUsername = data.user.username || '';
     }
   } catch (e) {
@@ -432,7 +435,22 @@ export function activate(context: vscode.ExtensionContext) {
       let displayContent = data.content;
       let isFragment = false;
 
-      if (!userPreferences.show_frame) {
+      // 判定该用「区段模式」还是「整篇模式」。
+      //
+      // 这里曾经看 userPreferences.show_frame，而那个字段是历史遗留：
+      // 服务端 bootstrap 的 SELECT 里查了 show_frame，返回的 userInfo
+      // 对象里却没有它（站点 update-preferences.js 的注释也写着
+      // "showFrame 已移除"）。于是 data.user.show_frame === undefined，
+      // `undefined !== false` 恒真 → show_frame 恒为 true → 下面这个
+      // `if (!show_frame)` 永远不成立 → isFragment 恒为 false。
+      //
+      // 后果是保存时走 payload.content 整篇覆盖，而服务端对带骨架标记的
+      // 文件明确拒绝整篇写入（返回 400）。草稿都是带标记的，所以
+      // **任何草稿保存都失败**。
+      //
+      // 正确依据是服务端在同一个响应里直接给出的边界标志：
+      // hasStyleBoundary / hasEditBoundary。有标记就必须区段写入。
+      if (data.hasStyleBoundary || data.hasEditBoundary) {
         isFragment = true;
         const parts = [];
         if (data.hasStyleBoundary) parts.push(`<!-- STYLE_START -->\n${(data.style || '').trim()}\n<!-- STYLE_END -->`);
@@ -959,7 +977,16 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.window.showErrorMessage(`获取历史失败：${data.error || res.status}`);
         return;
       }
-      commits = Array.isArray(data) ? data : data.commits || data.history || [];
+      // 服务端 /api/page-history 返回的是 { path, revisions: [...] }。
+      // 这里原先找 data.commits || data.history，两个字段名都不存在，
+      // 于是 commits 恒为空 —— "查看历史版本"永远提示"还没有历史版本"。
+      //
+      // 保留对其它两种形态的兼容（数组直返 / commits），是为了万一
+      // 服务端将来改了结构也不至于再次静默失效；但 revisions 必须排在
+      // 第一个，它是当前真正的契约。
+      commits = Array.isArray(data)
+        ? data
+        : data.revisions || data.commits || data.history || [];
     } catch (e: any) {
       vscode.window.showErrorMessage(`获取历史失败：${e.message}`);
       return;
@@ -972,8 +999,10 @@ export function activate(context: vscode.ExtensionContext) {
 
     const items = commits.map((c: any) => ({
       label: `$(git-commit) ${c.shortSha || (c.sha || '').slice(0, 7)}`,
-      description: c.date || '',
-      detail: c.message || '',
+      // 服务端的字段名是 committedAt / action / user，不是 date / message。
+      // 这里同时兼容两套：服务端换名字时不至于又变成一片空白。
+      description: c.committedAt || c.date || '',
+      detail: [c.action, c.user || c.authorName].filter(Boolean).join(' · ') || c.message || '',
       sha: c.sha,
       commit: c,
     }));

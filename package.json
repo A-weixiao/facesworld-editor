@@ -8,7 +8,7 @@
   "name": "facesworld-editor",
   "displayName": "Face's World 编辑器",
   "description": "Face's World 维基官方插件",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "engines": {
     "vscode": "^1.103.0"
   },
@@ -96,15 +96,24 @@
           "description": "保存到云端前显示改动摘要并要求确认。关闭后 Ctrl+S 会直接上传。"
         }
       }
-    }
+    },
+    "snippets": [
+      {
+        "language": "html",
+        "path": "./snippets/facesworld.code-snippets"
+      }
+    ]
   },
   "scripts": {
-    "vscode:prepublish": "npm run compile",
+    "vscode:prepublish": "npm run compile && node check-build.mjs",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
-    "pretest": "npm run compile && npm run lint",
+    "pretest": "npm run compile && npm run lint && node check-build.mjs",
     "lint": "eslint src",
-    "test": "vscode-test"
+    "test": "vscode-test",
+    "check:build": "node check-build.mjs",
+    "check:vsix": "node check-vsix.mjs",
+    "package": "npm run compile && node check-build.mjs && vsce package --no-git-tag-version --allow-missing-repository && node check-vsix.mjs"
   },
   "devDependencies": {
     "@types/vscode": "^1.103.0",
