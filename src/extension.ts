@@ -148,14 +148,29 @@ function compareSkeletons(originalText: string, currentText: string): string | n
   const getSegments = (text: string) => {
     const segments: string[] = [];
     let pos = 0;
-    
-    // 删除了 SCRIPT 标记的比对逻辑
+
+    // 三个区段都要认。
+    //
+    // 原先这里固定只看 STYLE / EDIT，SCRIPT 被注释掉了。于是带 SCRIPT 标记
+    // 的文件：比对时找不到那两个标记就直接判"骨架已被破坏"，而服务端其实
+    // 完全支持它。两边对同一份文件的理解不一致。
+    //
+    // 改成"文件里有哪几个区段，就比哪几个"：只要原快照里有某个标记，
+    // 当前缓冲里也必须有一对，且标记之间的内容一致。这样：
+    //   · 只有 SCRIPT 的文件能正常保存
+    //   · 三个都有的文件也逐段校验
+    //   · 少写一个标记会被判"缺失"
     const pairs = [
       { start: '<!-- STYLE_START -->', end: '<!-- STYLE_END -->' },
-      { start: '<!-- EDIT_START -->', end: '<!-- EDIT_END -->' }
+      { start: '<!-- EDIT_START -->', end: '<!-- EDIT_END -->' },
+      { start: '<!-- SCRIPT_START -->', end: '<!-- SCRIPT_END -->' }
     ];
 
-    for (const p of pairs) {
+    // 原快照里存在哪些区段，就要求当前文本也有哪些
+    const required = pairs.filter((p) => normOriginal.indexOf(p.start) !== -1);
+    const activePairs = required.length > 0 ? required : pairs;
+
+    for (const p of activePairs) {
       const startIdx = text.indexOf(p.start);
       if (startIdx !== -1) {
         segments.push(text.slice(pos, startIdx + p.start.length));
@@ -164,7 +179,7 @@ function compareSkeletons(originalText: string, currentText: string): string | n
           pos = endIdx;
         }
       } else {
-        return ["ERROR_MISSING_MARKER"];
+        return ['ERROR_MISSING_MARKER'];
       }
     }
     segments.push(text.slice(pos));
@@ -507,12 +522,23 @@ export function activate(context: vscode.ExtensionContext) {
       // **任何草稿保存都失败**。
       //
       // 正确依据是服务端在同一个响应里直接给出的边界标志：
-      // hasStyleBoundary / hasEditBoundary。有标记就必须区段写入。
-      if (data.hasStyleBoundary || data.hasEditBoundary) {
+      // hasStyleBoundary / hasEditBoundary / hasScriptBoundary。有标记就必须区段写入。
+      //
+      // SCRIPT 区段容易漏：服务端 page-content.js 早已真正实现它，并且在
+      // 文件带 SCRIPT 标记时要求 body.script。客户端只认前两个标志的话，
+      // 一个仅有 SCRIPT 标记的文件会被判成"没有区段"→ 走整篇覆盖 →
+      // 服务端看到有标记 → 400，且不给任何"缺 SCRIPT 支持"的提示。
+      if (data.hasScriptBoundary && !(data.hasStyleBoundary || data.hasEditBoundary)) {
+        isFragment = true;
+        const parts = [];
+        parts.push(`<!-- SCRIPT_START -->\n${(data.script || '').trim()}\n<!-- SCRIPT_END -->`);
+        if (parts.length > 0) displayContent = parts.join('\n\n');
+      } else if (data.hasStyleBoundary || data.hasEditBoundary || data.hasScriptBoundary) {
         isFragment = true;
         const parts = [];
         if (data.hasStyleBoundary) parts.push(`<!-- STYLE_START -->\n${(data.style || '').trim()}\n<!-- STYLE_END -->`);
         if (data.hasEditBoundary) parts.push(`<!-- EDIT_START -->\n${(data.editable || '').trim()}\n<!-- EDIT_END -->`);
+        if (data.hasScriptBoundary) parts.push(`<!-- SCRIPT_START -->\n${(data.script || '').trim()}\n<!-- SCRIPT_END -->`);
         if (parts.length > 0) displayContent = parts.join('\n\n');
       }
 
@@ -632,8 +658,12 @@ export function activate(context: vscode.ExtensionContext) {
       if (isFragment) {
         const st = extractSection(content, '<!-- STYLE_START -->', '<!-- STYLE_END -->');
         const ed = extractSection(content, '<!-- EDIT_START -->', '<!-- EDIT_END -->');
+        // SCRIPT 区段必须一起发：服务端 hasScript 分支要求 body.script，
+        // 文件有标记而没带这个字段会 400。
+        const sc = extractSection(content, '<!-- SCRIPT_START -->', '<!-- SCRIPT_END -->');
         if (st !== null) payload.style = st;
         if (ed !== null) payload.editable = ed;
+        if (sc !== null) payload.script = sc;
       } else {
         payload.content = content;
       }
