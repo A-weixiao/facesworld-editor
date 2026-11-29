@@ -88,7 +88,9 @@
         "facesworld.apiHost": {
           "type": "string",
           "default": "https://facesworld.gn0.cc",
-          "description": "Face's World API 地址。仅在指向本地或预览环境时需要修改。"
+          "scope": "machine",
+          "restricted": true,
+          "markdownDescription": "Face's World API 地址。仅在指向本地或预览环境时需要修改。\n\n**只接受 https:// 或本机 http://**，其他协议一律回退到默认地址——这个值决定会话 Cookie 发往哪里。"
         },
         "facesworld.confirmBeforeSave": {
           "type": "boolean",

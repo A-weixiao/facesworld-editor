@@ -5,7 +5,39 @@ import * as crypto from 'crypto';
 import { COMPONENT_LIBRARY } from './components';
 
 // 顶部变量
-const API_HOST = vscode.workspace.getConfiguration('facesworld').get<string>('apiHost') || 'https://facesworld.gn0.cc';
+/**
+ * 解析 API 地址。
+ *
+ * apiHost 决定会话 Cookie 发往哪个主机，所以不能无条件信任配置值：
+ *
+ *   · 只接受 https://
+ *   · 允许 http:// 仅限本机（127.0.0.1 / localhost），供本地调试
+ *   · 其余（http:// 外网、file:、javascript: 等）一律回退默认值
+ *
+ * 为什么还要运行时兜底：package.json 里已把它收成 machine + restricted，
+ * 但那只能挡住"克隆别人的仓库被 .vscode/settings.json 改掉"这一条路径
+ * （工作区设置不再生效）。用户自己手改用户级设置仍然有效，所以真正
+ * 决定请求发往哪里时再校验一次。
+ */
+const DEFAULT_API_HOST = 'https://facesworld.gn0.cc';
+
+function resolveApiHost(): string {
+  const raw = vscode.workspace.getConfiguration('facesworld').get<string>('apiHost') || '';
+  const value = String(raw).trim().replace(/\/+$/, '');
+  if (!value) return DEFAULT_API_HOST;
+
+  if (/^https:\/\/[^\s]+$/i.test(value)) return value;
+  // 本机 http 用于对接本地 wrangler pages dev
+  if (/^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(value)) return value;
+
+  // 不合法：提示一次，回退默认值，绝不把 Cookie 发出去
+  vscode.window.showWarningMessage(
+    `facesworld.apiHost 的值不被接受（${value}）。只允许 https:// 或本机 http://，已回退到默认地址。`,
+  );
+  return DEFAULT_API_HOST;
+}
+
+const API_HOST = resolveApiHost();
 const SID_KEY = 'facesworld.sid';
 let sessionCookie = '';
 const draftPathMap = new Map<string, string>();
@@ -55,6 +87,21 @@ async function apiFetch(path: string, init: RequestInit = {}): Promise<Response>
         if (a === '去登录') vscode.commands.executeCommand('facesworld.login');
       });
     }
+
+    // 维护期：503 必须显式告知。
+    //
+    // 以前只特判 401，503 被当作普通响应往下走 —— 各调用方随后把空结果
+    // 解释成事实，于是出现三处"主动说谎"：
+    //   · 草稿列表 → "你还没有草稿"（用户以为被删光）
+    //   · 更新检查 → "✅ 本地已是最新"
+    //   · 本地目录 → "已创建成功！"（其实是空目录）
+    //
+    // 桌面端 api.js 早就为此抛 ApiError(503) 并提示"站点正在维护"。
+    // 同一个后端状态，两个客户端一个说真话一个说假话。
+    if (res.status === 503) {
+      throw new Error('站点正在维护，暂时无法访问。请稍后再试。');
+    }
+
     return res;
   } catch (e: any) {
     if (e && e.name === 'AbortError') {
@@ -335,8 +382,19 @@ export function activate(context: vscode.ExtensionContext) {
       validateInput(v) {
         const s = (v || '').trim();
         if (!s) return '文件名不能为空';
-        if (!/^[a-z0-9][a-z0-9_-]*$/.test(s)) {
-          return '只能用英文小写字母、数字、连字符、下划线，且以字母或数字开头';
+        // 下划线是服务端保留字符：drafts.js 对含下划线的文件名直接 400
+        // （old- / trimmed- / _edit_ 等系统前缀要用它）。
+        //
+        // 这里曾经允许下划线、提示里还写"下划线可用"，用户被自己的工具
+        // 一路引导到必然失败的那一步。校验必须与服务端一致。
+        if (s.includes('_')) {
+          return '不能用下划线 _（系统保留），请改用连字符 -';
+        }
+        if (!/^[a-z0-9][a-z0-9-]*$/.test(s)) {
+          return '只能用英文小写字母、数字、连字符，且以字母或数字开头';
+        }
+        if (/-$/.test(s) || /--/.test(s)) {
+          return '连字符不能出现在结尾，也不能连续出现';
         }
         return null;
       },
@@ -465,7 +523,17 @@ export function activate(context: vscode.ExtensionContext) {
       
       draftPathMap.set(doc.uri.toString(), draftPath);
       isFragmentModeMap.set(doc.uri.toString(), isFragment);
-      originalContentMap.set(doc.uri.toString(), data.content); 
+      // 快照必须与用户实际编辑的内容同构。
+      //
+      // 这里原先是 data.content（云端全量原文），而缓冲区是 displayContent
+      // （只有两个区段）。compareSkeletons 逐段比对两者 —— 段数虽然相同，
+      // 但第 1 段一边是 "<!DOCTYPE html>…"，另一边是
+      // "<!-- STYLE_START -->"，永远不同。
+      //
+      // 结果就是区段模式下 **每次保存都被判"第 1 段被修改"**，0.0.3 修好的
+      // hasStyleBoundary 契约根本没机会生效 —— 那次修的是"用哪个标志判断"，
+      // 没修"快照和缓冲区是否同构"。
+      originalContentMap.set(doc.uri.toString(), displayContent);
       
       const editor = await vscode.window.showTextDocument(doc);
       editor.options.tabSize = userPreferences.tab_size;
