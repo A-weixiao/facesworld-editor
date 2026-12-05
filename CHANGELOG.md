@@ -12,7 +12,7 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   站点废弃的 `show_frame` 字段，取不到值时恒等为 true，导致永远走整篇
   覆盖；而服务端对带骨架标记的草稿明确拒绝整篇写入。现在改用接口直接
   返回的 `hasStyleBoundary` / `hasEditBoundary`。
-- **「检查云端更新」不再永远报告有更新**。`/api/static-assets` 现在返回
+- **「检查云端更新」不再永远报告有更新**。`/api/meta/static-assets` 现在返回
   每个文件的 git blob `sha`，与扩展本地计算的哈希一致，可以真正比对。
 - **「查看历史版本」不再永远提示没有历史**。服务端返回的字段是
   `revisions`（`committedAt` / `action` / `user`），此前读的是

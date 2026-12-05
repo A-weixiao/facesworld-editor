@@ -56,7 +56,7 @@ const REQUEST_TIMEOUT_MS = 15000;
  *   2. 自动带上会话 Cookie（除显式传入时）
  *   3. 401 时提示重新登录（会话过期的唯一可靠信号）
  *
- * @param path  以 / 开头的 API 路径，如 '/api/drafts'
+ * @param path  以 / 开头的 API 路径，如 '/api/draft'
  * @param init  传给 fetch 的其余选项；headers 会与会话 Cookie 合并
  */
 async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
@@ -82,7 +82,7 @@ async function apiFetch(path: string, init: RequestInit = {}): Promise<Response>
     });
 
     // 会话过期：明确提示，而不是让后续调用静默失败
-    if (res.status === 401 && path !== '/api/login') {
+    if (res.status === 401 && path !== '/api/account/login') {
       vscode.window.showWarningMessage('登录状态已失效，请重新登录。', '去登录').then((a) => {
         if (a === '去登录') vscode.commands.executeCommand('facesworld.login');
       });
@@ -129,7 +129,7 @@ let currentUsername = '';
 
 async function fetchUserPreferences() {
   try {
-    const res = await apiFetch('/api/bootstrap');
+    const res = await apiFetch('/api/account/bootstrap');
     const data: any = await res.json();
     if (res.ok && data.user) {
       userPreferences.tab_size = data.user.tab_size || 2;
@@ -311,7 +311,7 @@ export function activate(context: vscode.ExtensionContext) {
     if (!password) return;
 
     try {
-      const res = await apiFetch('/api/login', {
+      const res = await apiFetch('/api/account/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username, password })
@@ -339,7 +339,7 @@ export function activate(context: vscode.ExtensionContext) {
         const oldCookie = await context.secrets.get(SID_KEY);
         if (oldCookie && newCookie && oldCookie !== newCookie) {
           try {
-            const oldUserRes = await apiFetch('/api/bootstrap', {
+            const oldUserRes = await apiFetch('/api/account/bootstrap', {
               headers: { Cookie: oldCookie },
             });
             const oldUserData: any = await oldUserRes.json();
@@ -379,7 +379,7 @@ export function activate(context: vscode.ExtensionContext) {
   // 2. 新建云端草稿
   // ==========================================
   //
-  // 服务端 POST /api/drafts 会按模板生成带 STYLE/EDIT 标记的 HTML 骨架，
+  // 服务端 POST /api/draft 会按模板生成带 STYLE/EDIT 标记的 HTML 骨架，
   // 并写入 drafts 索引。这里只需要文件名与标题。
   //
   // 文件名规则：只允许小写字母、数字、连字符、下划线，最终存为
@@ -433,7 +433,7 @@ export function activate(context: vscode.ExtensionContext) {
       .filter(Boolean);
 
     try {
-      const res = await apiFetch('/api/drafts', {
+      const res = await apiFetch('/api/draft', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -474,7 +474,7 @@ export function activate(context: vscode.ExtensionContext) {
     }
 
     try {
-      const res = await apiFetch('/api/drafts');
+      const res = await apiFetch('/api/draft');
       const drafts: any = await res.json();
       
       if (!Array.isArray(drafts) || drafts.length === 0) {
@@ -500,7 +500,7 @@ export function activate(context: vscode.ExtensionContext) {
   async function fetchAndOpenDocument(draftPath: string) {
     try {
       const res = await apiFetch(
-        `/api/page-content?path=${encodeURIComponent(draftPath)}`,
+        `/api/page/content?path=${encodeURIComponent(draftPath)}`,
       );
       const data: any = await res.json();
       if (!res.ok) throw new Error(data.error || '获取内容失败');
@@ -668,7 +668,7 @@ export function activate(context: vscode.ExtensionContext) {
         payload.content = content;
       }
 
-      const res = await apiFetch('/api/page-content', {
+      const res = await apiFetch('/api/page/content', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -754,7 +754,7 @@ export function activate(context: vscode.ExtensionContext) {
 
     let selectedDrafts: any[] = [];
     try {
-      const res = await apiFetch('/api/drafts');
+      const res = await apiFetch('/api/draft');
       const drafts: any = await res.json();
       if (Array.isArray(drafts) && drafts.length > 0) {
         const draftItems = drafts.map((d: any) => ({ label: d.title || d.path, description: d.path, picked: true, path: d.path }));
@@ -765,7 +765,7 @@ export function activate(context: vscode.ExtensionContext) {
 
     let staticItems: any[] = [];
     try {
-      const res = await apiFetch('/api/static-assets');
+      const res = await apiFetch('/api/meta/static-assets');
       const data: any = await res.json();
       if (res.ok) {
         const cssItems = (data.css || []).map((f: any) => ({ label: `[CSS] ${f.name}`, description: f.path, picked: f.name === 'common.css', path: f.path }));
@@ -808,7 +808,7 @@ export function activate(context: vscode.ExtensionContext) {
         progress.report({ message: '下载云端草稿...' });
         for (const d of selectedDrafts) {
           try {
-            const res = await apiFetch(`/api/page-content?path=${encodeURIComponent(d.path)}`);
+            const res = await apiFetch(`/api/page/content?path=${encodeURIComponent(d.path)}`);
             const data: any = await res.json();
             if (res.ok && data.content) fs.writeFileSync(path.join(draftsDir, path.basename(d.path)), data.content, 'utf-8');
           } catch (e) {}
@@ -842,7 +842,7 @@ export function activate(context: vscode.ExtensionContext) {
       vscode.window.setStatusBarMessage('正在检查云端更新...', 3000);
       const updates: any[] = [];
 
-      const resDrafts = await apiFetch('/api/drafts');
+      const resDrafts = await apiFetch('/api/draft');
       const cloudDrafts: any = await resDrafts.json();
       if (Array.isArray(cloudDrafts)) {
         for (const d of cloudDrafts) {
@@ -860,7 +860,7 @@ export function activate(context: vscode.ExtensionContext) {
         }
       }
 
-      const resStatics = await apiFetch('/api/static-assets');
+      const resStatics = await apiFetch('/api/meta/static-assets');
       const cloudStatics: any = await resStatics.json();
       if (resStatics.ok) {
         const allStatics = [...(cloudStatics.css || []), ...(cloudStatics.js || [])].filter((f: any) => !f.path.includes('/vendor/'));
@@ -886,7 +886,7 @@ export function activate(context: vscode.ExtensionContext) {
       vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "下载更新中..." }, async () => {
         for (const item of selected) {
           if (item.isDraft) {
-            const r = await apiFetch(`/api/page-content?path=${encodeURIComponent(item.path)}`);
+            const r = await apiFetch(`/api/page/content?path=${encodeURIComponent(item.path)}`);
             const data: any = await r.json();
             if (r.ok && data.content) fs.writeFileSync(path.join(workspacePath, 'drafts', path.basename(item.path)), data.content, 'utf-8');
           } else {
@@ -1037,9 +1037,9 @@ export function activate(context: vscode.ExtensionContext) {
   // ==========================================
   //
   // 依赖网站侧三个接口：
-  //   GET /api/page-history?path=&limit=          提交列表
-  //   GET /api/page-revision-content?path=&sha=   某次提交的文件内容
-  //   POST /api/page-revert { path, sha }         回滚到某次提交
+  //   GET /api/page/history?path=&limit=          提交列表
+  //   GET /api/page/revision-content?path=&sha=   某次提交的文件内容
+  //   POST /api/page/revert { path, sha }         回滚到某次提交
   //
   // 注意：page-history 的注释写明"仅对正式页面有效"（走 GitHub 文件的
   // commit 历史）。草稿同样存放在 GitHub 仓库，因此也能查到；若服务端
@@ -1068,14 +1068,14 @@ export function activate(context: vscode.ExtensionContext) {
     let commits: any[] = [];
     try {
       const res = await apiFetch(
-        `/api/page-history?path=${encodeURIComponent(targetPath)}&limit=30`,
+        `/api/page/history?path=${encodeURIComponent(targetPath)}&limit=30`,
       );
       const data: any = await res.json();
       if (!res.ok) {
         vscode.window.showErrorMessage(`获取历史失败：${data.error || res.status}`);
         return;
       }
-      // 服务端 /api/page-history 返回的是 { path, revisions: [...] }。
+      // 服务端 /api/page/history 返回的是 { path, revisions: [...] }。
       // 这里原先找 data.commits || data.history，两个字段名都不存在，
       // 于是 commits 恒为空 —— "查看历史版本"永远提示"还没有历史版本"。
       //
@@ -1114,7 +1114,7 @@ export function activate(context: vscode.ExtensionContext) {
     // 拉取该版本内容并以只读方式打开，便于与当前文件对比
     try {
       const res = await apiFetch(
-        `/api/page-revision-content?path=${encodeURIComponent(targetPath)}` +
+        `/api/page/revision-content?path=${encodeURIComponent(targetPath)}` +
           `&sha=${encodeURIComponent(picked.sha)}`,
       );
       const data: any = await res.json();
@@ -1204,7 +1204,7 @@ export function activate(context: vscode.ExtensionContext) {
           const ext = path.extname(t.absPath).replace('.', '').toLowerCase();
           const mime = IMG_MIME[ext] || 'png';
 
-          const res = await apiFetch('/api/local--files', {
+          const res = await apiFetch('/api/page/local--files', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
