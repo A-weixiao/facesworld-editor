@@ -4,6 +4,34 @@ All notable changes to the "facesworld-editor" extension will be documented in t
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [0.0.4]
+
+**这是一次补发。** 0.0.3 发布之后、这一版之前，源码里进了三个 P0 修复，
+但 `out/` 一直没重新编译，所以 0.0.3 的安装包里**一个修复都没有**。
+`check-build` 当时是红的，`check-vsix` 却是绿的 —— 因为它把 vsix 与
+同样过期的 `out/` 相比，比错了对象。
+
+### Fixed
+
+- **SCRIPT 区段无法保存。** 此前打开带 `<!-- SCRIPT_START/END -->` 的页面时，
+  快照不认这个区段，保存会把整段脚本当成不存在而抹掉。
+- **`apiHost` 可被用来劫持会话 Cookie。** 该设置决定 Cookie 发往哪个主机。
+  现在只接受 `https://`，`http://` 仅限本机回环；其余协议一律回退默认值并提示。
+  同时在 `package.json` 里把它收成 `machine` + `restricted`，工作区设置不能再覆盖它。
+- **维护期 503 被当成保存成功。** 站点维护时接口返回 503，原实现把它当成
+  "空数据"继续走保存流程，用户看到的是"已保存"而内容其实没上去。
+
+### Changed
+
+- API 路径跟随站点重构（`functions/api/` 按域分组），旧路径零残留。
+
+### Tooling
+
+- `check-vsix.mjs` 重写：**现场编译源码到临时目录**，再与包里的产物逐字节比对，
+  不再比较 mtime、也不再拿 `out/` 当参照物。三个 P0 修复各有一条具名断言，
+  任何一条从包里消失都会单独报出来。
+- `package.json` 增加 `pretest`，`npm test` 不可能再在过期产物上通过。
+
 ## [0.0.3]
 
 ### Fixed

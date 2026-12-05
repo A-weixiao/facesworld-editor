@@ -8,7 +8,7 @@
   "name": "facesworld-editor",
   "displayName": "Face's World 编辑器",
   "description": "Face's World 维基官方插件",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "engines": {
     "vscode": "^1.103.0"
   },
@@ -110,7 +110,7 @@
     "vscode:prepublish": "npm run compile && node check-build.mjs",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
-    "pretest": "npm run compile && npm run lint && node check-build.mjs",
+    "pretest": "npm run compile && node check-build.mjs && npm run lint",
     "lint": "eslint src",
     "test": "vscode-test",
     "check:build": "node check-build.mjs",
