@@ -159,6 +159,19 @@ for (const rel of outFiles) {
 // ============================================================
 // 4. 命令声明与注册一一对应
 // ============================================================
+//
+// 这里的"注册"是靠正则扫编译产物里的 registerCommand('facesworld.xxx'
+// 字面量得到的。它有个已知的脆弱点：如果哪天把命令 ID 提成常量
+//
+//     const CMD_LOGIN = 'facesworld.login';
+//     registerCommand(CMD_LOGIN, ...)
+//
+// 正则就匹配不到，registered 变成空数组 —— 而"注册的命令全部有声明"
+// 是 `[].every(...)`，恒为 true。也就是说这种改写会让检查**静默失效**，
+// 面板上仍然显示全绿。
+//
+// 所以下面加了：注册数为 0 时直接判失败。宁可红着让人来改正则，
+// 也不能绿着什么都没检查。
 
 {
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
@@ -172,6 +185,16 @@ for (const rel of outFiles) {
     if (m[1].startsWith('facesworld.')) registered.push(m[1]);
   }
   const regSet = Array.from(new Set(registered)).sort();
+
+  // 防静默失效：正则没扫到任何命令，说明它已经跟不上源码写法了。
+  // 这不是"没有命令"，是"检查坏了" —— 必须响。
+  check(
+    '能从产物里扫出注册的命令（正则仍有效）',
+    regSet.length > 0,
+    regSet.length === 0
+      ? '扫到 0 个 —— 命令 ID 可能已被提成常量，请更新上面那条正则'
+      : regSet.length + ' 个',
+  );
 
   check(
     '声明的命令全部有注册',
