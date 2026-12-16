@@ -75,9 +75,13 @@ export function compareSkeletons(originalText: string, currentText: string): str
 // 提取区段内容
 export function extractSection(text: string, startMark: string, endMark: string): string | null {
   const a = text.indexOf(startMark);
-  if (a === -1) return null;
+  if (a === -1) {
+    return null;
+  }
   const b = text.indexOf(endMark, a + startMark.length);
-  if (b === -1) return null;
+  if (b === -1) {
+    return null;
+  }
   return text.slice(a + startMark.length, b);
 }
 

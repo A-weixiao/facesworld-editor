@@ -43,10 +43,14 @@ async function fetchUserPreferences() {
 // ==========================================
 async function loginCommand(context: vscode.ExtensionContext) {
   const username = await vscode.window.showInputBox({ prompt: '请输入 Face\'s World 用户名' });
-  if (!username) return;
+  if (!username) {
+    return;
+  }
   
   const password = await vscode.window.showInputBox({ prompt: '请输入密码', password: true });
-  if (!password) return;
+  if (!password) {
+    return;
+  }
 
   try {
     const res = await apiFetch('/api/account/login', {
@@ -61,7 +65,9 @@ async function loginCommand(context: vscode.ExtensionContext) {
       let newCookie = '';
       if (cookieHeader) {
         const match = cookieHeader.match(/sid=[^;]+/);
-        if (match) newCookie = match[0];
+        if (match) {
+          newCookie = match[0];
+        }
       }
 
       // --- 多账号检测 ---
@@ -125,7 +131,9 @@ async function loginCommand(context: vscode.ExtensionContext) {
 async function newDraftCommand() {
   if (!getSessionCookie()) {
     const action = await vscode.window.showWarningMessage('请先登录', '去登录');
-    if (action === '去登录') vscode.commands.executeCommand('facesworld.login');
+    if (action === '去登录') {
+      vscode.commands.executeCommand('facesworld.login');
+    }
     return;
   }
 
@@ -134,7 +142,9 @@ async function newDraftCommand() {
     placeHolder: 'level-5-3-library',
     validateInput(v) {
       const s = (v || '').trim();
-      if (!s) return '文件名不能为空';
+      if (!s) {
+        return '文件名不能为空';
+      }
       // 下划线是服务端保留字符：drafts.js 对含下划线的文件名直接 400
       // （old- / trimmed- / _edit_ 等系统前缀要用它）。
       //
@@ -152,13 +162,17 @@ async function newDraftCommand() {
       return null;
     },
   });
-  if (!fileName) return;
+  if (!fileName) {
+    return;
+  }
 
   const title = await vscode.window.showInputBox({
     prompt: '页面标题（显示在页面顶部与草稿列表中）',
     placeHolder: 'Level 5.3 普罗米修斯藏书馆',
   });
-  if (title === undefined) return;
+  if (title === undefined) {
+    return;
+  }
 
   const tagsInput = await vscode.window.showInputBox({
     prompt: '标签（可选，用逗号分隔）',
@@ -207,7 +221,9 @@ async function newDraftCommand() {
 async function openDraftCommand() {
   if (!getSessionCookie()) {
     const action = await vscode.window.showWarningMessage('请先登录', '去登录');
-    if (action === '去登录') vscode.commands.executeCommand('facesworld.login');
+    if (action === '去登录') {
+      vscode.commands.executeCommand('facesworld.login');
+    }
     return;
   }
 
@@ -228,7 +244,9 @@ async function openDraftCommand() {
     }));
 
     const selected = await vscode.window.showQuickPick(items, { placeHolder: '选择要编辑的草稿' });
-    if (!selected) return;
+    if (!selected) {
+      return;
+    }
     await fetchAndOpenDocument(selected.path);
   } catch (e: any) {
     vscode.window.showErrorMessage(`获取列表失败: ${e.message}`);
@@ -241,7 +259,9 @@ async function fetchAndOpenDocument(draftPath: string) {
       `/api/page/content?path=${encodeURIComponent(draftPath)}`,
     );
     const data: any = await res.json();
-    if (!res.ok) throw new Error(data.error || '获取内容失败');
+    if (!res.ok) {
+      throw new Error(data.error || '获取内容失败');
+    }
 
     let displayContent = data.content;
     let isFragment = false;
@@ -270,14 +290,18 @@ async function fetchAndOpenDocument(draftPath: string) {
       isFragment = true;
       const parts = [];
       parts.push(`<!-- SCRIPT_START -->\n${(data.script || '').trim()}\n<!-- SCRIPT_END -->`);
-      if (parts.length > 0) displayContent = parts.join('\n\n');
+      if (parts.length > 0) {
+        displayContent = parts.join('\n\n');
+      }
     } else if (data.hasStyleBoundary || data.hasEditBoundary || data.hasScriptBoundary) {
       isFragment = true;
       const parts = [];
-      if (data.hasStyleBoundary) parts.push(`<!-- STYLE_START -->\n${(data.style || '').trim()}\n<!-- STYLE_END -->`);
-      if (data.hasEditBoundary) parts.push(`<!-- EDIT_START -->\n${(data.editable || '').trim()}\n<!-- EDIT_END -->`);
-      if (data.hasScriptBoundary) parts.push(`<!-- SCRIPT_START -->\n${(data.script || '').trim()}\n<!-- SCRIPT_END -->`);
-      if (parts.length > 0) displayContent = parts.join('\n\n');
+      if (data.hasStyleBoundary) {parts.push(`<!-- STYLE_START -->\n${(data.style || '').trim()}\n<!-- STYLE_END -->`);}
+      if (data.hasEditBoundary) {parts.push(`<!-- EDIT_START -->\n${(data.editable || '').trim()}\n<!-- EDIT_END -->`);}
+      if (data.hasScriptBoundary) {parts.push(`<!-- SCRIPT_START -->\n${(data.script || '').trim()}\n<!-- SCRIPT_END -->`);}
+      if (parts.length > 0) {
+        displayContent = parts.join('\n\n');
+      }
     }
 
     const doc = await vscode.workspace.openTextDocument({
@@ -314,7 +338,9 @@ async function fetchAndOpenDocument(draftPath: string) {
 // ==========================================
 async function saveDraftCommand() {
   const editor = vscode.window.activeTextEditor;
-  if (!editor) return;
+  if (!editor) {
+    return;
+  }
 
   const doc = editor.document;
   const docUri = doc.uri.toString();
@@ -324,7 +350,7 @@ async function saveDraftCommand() {
   if (!draftPath && doc.uri.scheme === 'file') {
     const filePath = doc.uri.fsPath.replace(/\\/g, '/');
     const match = filePath.match(/\/drafts\/([^\/]+\.html?)$/);
-    if (match) draftPath = `/drafts/${match[1]}`;
+    if (match) {draftPath = `/drafts/${match[1]}`;}
   }
 
   // 不是 Face's World 草稿：回落到普通保存。
@@ -370,7 +396,9 @@ async function saveDraftCommand() {
           '仍然上传',
           '取消',
         );
-        if (go !== '仍然上传') return;
+        if (go !== '仍然上传') {
+          return;
+        }
       } else {
         const choice = await vscode.window.showInformationMessage(
           `即将上传到 ${draftPath}：+${stat.added} 行 / -${stat.removed} 行`,
@@ -384,7 +412,9 @@ async function saveDraftCommand() {
           // 避免"看了一眼就被上传"的意外
           return;
         }
-        if (choice !== '直接上传') return;
+        if (choice !== '直接上传') {
+          return;
+        }
       }
     }
 
@@ -399,9 +429,15 @@ async function saveDraftCommand() {
       // SCRIPT 区段必须一起发：服务端 hasScript 分支要求 body.script，
       // 文件有标记而没带这个字段会 400。
       const sc = extractSection(content, '<!-- SCRIPT_START -->', '<!-- SCRIPT_END -->');
-      if (st !== null) payload.style = st;
-      if (ed !== null) payload.editable = ed;
-      if (sc !== null) payload.script = sc;
+      if (st !== null) {
+        payload.style = st;
+      }
+      if (ed !== null) {
+        payload.editable = ed;
+      }
+      if (sc !== null) {
+        payload.script = sc;
+      }
     } else {
       payload.content = content;
     }
@@ -437,14 +473,20 @@ function createSkeletonLockListener(): vscode.Disposable {
   let isReverting = false;
   
   const changeListener = vscode.workspace.onDidChangeTextDocument(async (event) => {
-    if (isReverting) return;
+    if (isReverting) {
+      return;
+    }
 
     const docUri = event.document.uri.toString();
     const draftPath = draftPathMap.get(docUri);
-    if (!draftPath) return;
+    if (!draftPath) {
+      return;
+    }
 
     const editor = vscode.window.activeTextEditor;
-    if (!editor || editor.document !== event.document) return;
+    if (!editor || editor.document !== event.document) {
+      return;
+    }
 
     const text = event.document.getText();
     
@@ -485,12 +527,16 @@ function createSkeletonLockListener(): vscode.Disposable {
 // 5. 创建本地开发目录 (带自动配置)
 // ==========================================
 async function initLocalWorkspaceCommand() {
-  if (!getSessionCookie()) return vscode.window.showWarningMessage('请先登录');
+  if (!getSessionCookie()) {
+    return vscode.window.showWarningMessage('请先登录');
+  }
 
   const folderUris = await vscode.window.showOpenDialog({
     canSelectFiles: false, canSelectFolders: true, canSelectMany: false, openLabel: '选择作为开发根目录的文件夹'
   });
-  if (!folderUris || folderUris.length === 0) return;
+  if (!folderUris || folderUris.length === 0) {
+    return;
+  }
   const workspacePath = folderUris[0].fsPath;
 
   let selectedDrafts: any[] = [];
@@ -500,7 +546,9 @@ async function initLocalWorkspaceCommand() {
     if (Array.isArray(drafts) && drafts.length > 0) {
       const draftItems = drafts.map((d: any) => ({ label: d.title || d.path, description: d.path, picked: true, path: d.path }));
       const pickedDrafts = await vscode.window.showQuickPick(draftItems, { canPickMany: true, placeHolder: '选择要下载到本地的草稿' });
-      if (pickedDrafts) selectedDrafts = pickedDrafts;
+      if (pickedDrafts) {
+        selectedDrafts = pickedDrafts;
+      }
     }
   } catch (e: any) { return vscode.window.showErrorMessage(`获取草稿失败: ${e.message}`); }
 
@@ -523,7 +571,7 @@ async function initLocalWorkspaceCommand() {
   vscode.window.withProgress({
     location: vscode.ProgressLocation.Notification, title: "正在构建本地开发环境...", cancellable: false
   }, async (progress) => {
-    const ensureDir = (dir: string) => { if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true }); };
+    const ensureDir = (dir: string) => { if (!fs.existsSync(dir)) {fs.mkdirSync(dir, { recursive: true });} };
     const draftsDir = path.join(workspacePath, 'drafts');
     const cssDir = path.join(workspacePath, 'css');
     const jsDir = path.join(workspacePath, 'js');
@@ -551,7 +599,9 @@ async function initLocalWorkspaceCommand() {
         try {
           const res = await apiFetch(`/api/page/content?path=${encodeURIComponent(d.path)}`);
           const data: any = await res.json();
-          if (res.ok && data.content) fs.writeFileSync(path.join(draftsDir, path.basename(d.path)), data.content, 'utf-8');
+          if (res.ok && data.content) {
+            fs.writeFileSync(path.join(draftsDir, path.basename(d.path)), data.content, 'utf-8');
+          }
         } catch (e) {}
       }
     }
@@ -560,13 +610,15 @@ async function initLocalWorkspaceCommand() {
       for (const s of pickedStatics) {
         try {
           const res = await fetch(`${API_HOST}${s.path}`);
-          if (res.ok) fs.writeFileSync(path.join(workspacePath, s.path.replace(/^\//, '')), await res.text(), 'utf-8');
+          if (res.ok) {
+            fs.writeFileSync(path.join(workspacePath, s.path.replace(/^\//, '')), await res.text(), 'utf-8');
+          }
         } catch (e) {}
       }
     }
     vscode.window.showInformationMessage(`本地开发目录已创建成功！`);
     const action = await vscode.window.showInformationMessage('是否要在当前窗口打开该目录？', '打开', '取消');
-    if (action === '打开') vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(workspacePath), { forceNewWindow: true });
+    if (action === '打开') {vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(workspacePath), { forceNewWindow: true });}
   });
 }
 
@@ -574,9 +626,13 @@ async function initLocalWorkspaceCommand() {
 // 6. 检查并拉取云端更新
 // ==========================================
 async function checkUpdatesCommand() {
-  if (!getSessionCookie()) return vscode.window.showWarningMessage('请先登录');
+  if (!getSessionCookie()) {
+    return vscode.window.showWarningMessage('请先登录');
+  }
   const workspaceFolders = vscode.workspace.workspaceFolders;
-  if (!workspaceFolders) return vscode.window.showErrorMessage('请先打开一个本地开发目录');
+  if (!workspaceFolders) {
+    return vscode.window.showErrorMessage('请先打开一个本地开发目录');
+  }
   const workspacePath = workspaceFolders[0].uri.fsPath;
 
   try {
@@ -614,27 +670,33 @@ async function checkUpdatesCommand() {
           const header = `blob ${localContent.length}\0`;
           const store = Buffer.concat([Buffer.from(header), localContent]);
           const localSha = crypto.createHash('sha1').update(store).digest('hex');
-          if (localSha !== f.sha) updates.push({ label: `[静态] ${f.name}`, description: '云端有更新', picked: true, path: f.path, isDraft: false });
+          if (localSha !== f.sha) {updates.push({ label: `[静态] ${f.name}`, description: '云端有更新', picked: true, path: f.path, isDraft: false });}
         }
       }
     }
 
-    if (updates.length === 0) return vscode.window.showInformationMessage('✅ 本地已是最新');
+    if (updates.length === 0) {
+      return vscode.window.showInformationMessage('✅ 本地已是最新');
+    }
     
     const selected = await vscode.window.showQuickPick(updates, { canPickMany: true, placeHolder: `发现 ${updates.length} 个更新` });
-    if (!selected || selected.length === 0) return;
+    if (!selected || selected.length === 0) {
+      return;
+    }
 
     vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "下载更新中..." }, async () => {
       for (const item of selected) {
         if (item.isDraft) {
           const r = await apiFetch(`/api/page/content?path=${encodeURIComponent(item.path)}`);
           const data: any = await r.json();
-          if (r.ok && data.content) fs.writeFileSync(path.join(workspacePath, 'drafts', path.basename(item.path)), data.content, 'utf-8');
+          if (r.ok && data.content) {
+            fs.writeFileSync(path.join(workspacePath, 'drafts', path.basename(item.path)), data.content, 'utf-8');
+          }
         } else {
           const r = await fetch(`${API_HOST}${item.path}`);
           if (r.ok) {
             const localPath = path.join(workspacePath, item.path.replace(/^\//, ''));
-            if (!fs.existsSync(path.dirname(localPath))) fs.mkdirSync(path.dirname(localPath), { recursive: true });
+            if (!fs.existsSync(path.dirname(localPath))) {fs.mkdirSync(path.dirname(localPath), { recursive: true });}
             fs.writeFileSync(localPath, await r.text(), 'utf-8');
           }
         }
@@ -731,7 +793,9 @@ function openComponentLibraryCommand() {
                   const mapToCss = { '0': 'safe', '1': 'low', '2': 'mid', '3': 'high', '4': 'extreme', '5': 'apollyon', 'A': 'safe', 'B': 'low', 'C': 'mid', 'D': 'high', 'E': 'extreme', 'F': 'apollyon', 'I': 'safe', 'II': 'low', 'III': 'mid', 'IV': 'high', 'V': 'extreme', 'VI': 'apollyon', 'habitable': 'habitable', 'aleph': 'aleph', 'deadzone': 'deadzone', 'waiting': 'unknown', 'changing': 'unknown', 'unknown': 'unknown', 'na': 'na' };
                   cssLevel = mapToCss[rawLevel] || 'unknown';
                   const isCorrection = div.querySelector('input[data-name="isCorrection"]')?.checked;
-                  if (isCorrection) { displayGrade = '<i>修正</i>'; } 
+                  if (isCorrection) {
+                    displayGrade = '<i>修正</i>';
+                  }
                   else {
                     displayGrade = rawLevel === 'unknown' ? '?' : (rawLevel === 'na' ? 'N/A' : rawLevel);
                     if (rawLevel === 'habitable') displayGrade = '宜居';
@@ -798,7 +862,9 @@ async function viewHistoryCommand() {
   // 本地开发目录里的文件：按 drafts/ 或仓库内相对路径推断
   if (!targetPath && editor.document.uri.scheme === 'file') {
     const rel = vscode.workspace.asRelativePath(editor.document.uri, false).replace(/\\/g, '/');
-    if (/\.html?$/i.test(rel)) targetPath = '/' + rel.replace(/^\/+/, '');
+    if (/\.html?$/i.test(rel)) {
+      targetPath = '/' + rel.replace(/^\/+/, '');
+    }
   }
 
   if (!targetPath) {
@@ -850,7 +916,9 @@ async function viewHistoryCommand() {
     placeHolder: `${targetPath} 的历史版本（共 ${commits.length} 个）`,
     matchOnDetail: true,
   });
-  if (!picked) return;
+  if (!picked) {
+    return;
+  }
 
   // 拉取该版本内容并以只读方式打开，便于与当前文件对比
   try {
@@ -903,10 +971,14 @@ function createImageUploadListener(): vscode.Disposable {
   };
 
   const onSaveListener = vscode.workspace.onDidSaveTextDocument(async (doc) => {
-    if (doc.languageId !== 'html') return;
+    if (doc.languageId !== 'html') {
+      return;
+    }
 
     const docKey = doc.uri.toString();
-    if (uploadingDocs.has(docKey)) return;
+    if (uploadingDocs.has(docKey)) {
+      return;
+    }
 
     const text = doc.getText();
     // 只匹配相对路径的图片引用（http(s) 与 / 开头的不处理）
@@ -919,7 +991,9 @@ function createImageUploadListener(): vscode.Disposable {
     let m: RegExpExecArray | null;
     while ((m = imgRegex.exec(text)) !== null) {
       const absPath = path.resolve(path.dirname(doc.uri.fsPath), m[2]);
-      if (!fs.existsSync(absPath)) continue;
+      if (!fs.existsSync(absPath)) {
+        continue;
+      }
       tasks.push({
         start: m.index,
         end: m.index + m[0].length,
@@ -929,7 +1003,9 @@ function createImageUploadListener(): vscode.Disposable {
       });
     }
 
-    if (tasks.length === 0) return;
+    if (tasks.length === 0) {
+      return;
+    }
 
     uploadingDocs.add(docKey);
     try {
@@ -981,7 +1057,9 @@ function createImageUploadListener(): vscode.Disposable {
         }
       }
 
-      if (replacements.length === 0) return;
+      if (replacements.length === 0) {
+        return;
+      }
 
       // 从后往前替换，避免前面的改动影响后面的偏移量
       const edit = new vscode.WorkspaceEdit();
@@ -1024,7 +1102,9 @@ export function activate(context: vscode.ExtensionContext) {
 
   // 从 SecretStorage 恢复上次登录的会话
   context.secrets.get(SID_KEY).then((saved) => {
-    if (saved) setSessionCookie(saved);
+    if (saved) {
+      setSessionCookie(saved);
+    }
   });
 
   // 命令主体都在上面的具名函数里，这里只保留薄绑定。

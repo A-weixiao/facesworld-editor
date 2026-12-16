@@ -113,6 +113,8 @@
     "pretest": "npm run compile && node check-build.mjs && npm run lint",
     "lint": "eslint src",
     "test": "vscode-test",
+    "test:checks": "npm run compile && node check-build.mjs && node tests/contracts.mjs && node tests/repro-skeleton-save.mjs",
+    "test:checks:only": "node check-build.mjs && node tests/contracts.mjs && node tests/repro-skeleton-save.mjs",
     "check:build": "node check-build.mjs",
     "check:vsix": "node check-vsix.mjs",
     "package": "npm run compile && node check-build.mjs && vsce package --no-git-tag-version --allow-missing-repository && node check-vsix.mjs"

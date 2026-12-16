@@ -20,11 +20,17 @@ const DEFAULT_API_HOST = 'https://facesworld.gn0.cc';
 function resolveApiHost(): string {
   const raw = vscode.workspace.getConfiguration('facesworld').get<string>('apiHost') || '';
   const value = String(raw).trim().replace(/\/+$/, '');
-  if (!value) return DEFAULT_API_HOST;
+  if (!value) {
+    return DEFAULT_API_HOST;
+  }
 
-  if (/^https:\/\/[^\s]+$/i.test(value)) return value;
+  if (/^https:\/\/[^\s]+$/i.test(value)) {
+    return value;
+  }
   // 本机 http 用于对接本地 wrangler pages dev
-  if (/^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(value)) return value;
+  if (/^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(value)) {
+    return value;
+  }
 
   // 不合法：提示一次，回退默认值，绝不把 Cookie 发出去
   vscode.window.showWarningMessage(
@@ -88,7 +94,9 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
     // 会话过期：明确提示，而不是让后续调用静默失败
     if (res.status === 401 && path !== '/api/account/login') {
       vscode.window.showWarningMessage('登录状态已失效，请重新登录。', '去登录').then((a) => {
-        if (a === '去登录') vscode.commands.executeCommand('facesworld.login');
+        if (a === '去登录') {
+          vscode.commands.executeCommand('facesworld.login');
+        }
       });
     }
 
