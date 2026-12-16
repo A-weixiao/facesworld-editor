@@ -14,7 +14,15 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
-const SRC = fs.readFileSync(path.join(ROOT, 'src', 'extension.ts'), 'utf8');
+
+// 逻辑按职责分放在多个模块里（api / skeleton / extension），检查必须扫全，
+// 否则一处纯搬迁就会让本来成立的契约"看起来"被破坏。
+const srcFiles = ['extension.ts', 'api.ts', 'skeleton.ts'];
+const SRC = srcFiles
+  .map((f) => path.join(ROOT, 'src', f))
+  .filter((f) => fs.existsSync(f))
+  .map((f) => fs.readFileSync(f, 'utf8'))
+  .join('\n');
 
 // ============================================================
 // 1. 快照同构

@@ -31,16 +31,20 @@ function check(name, cond, detail) {
 // 1. 编译产物必须存在且比源码新
 // ============================================================
 
-const outFiles = ['out/extension.js', 'out/components.js'];
+const outFiles = ['out/extension.js', 'out/components.js', 'out/api.js', 'out/skeleton.js'];
 for (const rel of outFiles) {
   const full = path.join(__dirname, rel);
   check(rel + ' 存在', fs.existsSync(full));
 }
 
 {
+  // 源码已按职责拆成多个模块，取全部模块的最新 mtime
+  const srcDir = path.join(__dirname, 'src');
   const srcMtime = Math.max(
-    fs.statSync(path.join(__dirname, 'src/extension.ts')).mtimeMs,
-    fs.statSync(path.join(__dirname, 'src/components.ts')).mtimeMs,
+    ...fs
+      .readdirSync(srcDir)
+      .filter((f) => f.endsWith('.ts'))
+      .map((f) => fs.statSync(path.join(srcDir, f)).mtimeMs),
   );
   const outMtime = fs.statSync(path.join(__dirname, 'out/extension.js')).mtimeMs;
 
@@ -56,7 +60,12 @@ for (const rel of outFiles) {
 // ============================================================
 
 {
-  const src = fs.readFileSync(path.join(__dirname, 'out/extension.js'), 'utf8');
+  // apiFetch 已搬到 out/api.js，产物检查必须扫全部编译产物
+  const src = ['out/extension.js', 'out/api.js', 'out/skeleton.js']
+    .map((rel) => path.join(__dirname, rel))
+    .filter((f) => fs.existsSync(f))
+    .map((f) => fs.readFileSync(f, 'utf8'))
+    .join('\n');
   const lines = src.split('\n');
 
   const defStart = lines.findIndex((l) => /async function apiFetch/.test(l));
